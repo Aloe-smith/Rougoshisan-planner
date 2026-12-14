@@ -93,7 +93,12 @@
             <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs flex items-center justify-center font-bold">1</span>
             現在の状況を入力
           </h2>
-          <span class="text-xs text-slate-400">必須4項目</span>
+          <div class="flex items-center gap-2">
+            <span id="saved-indicator" class="text-[11px] font-medium text-emerald-600 opacity-0 transition-opacity duration-300">保存済</span>
+            <button type="button" id="btn-reset-inputs" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded-md transition cursor-pointer">
+              初期値に戻す
+            </button>
+          </div>
         </div>
 
         <!-- 世帯構成切替 -->
@@ -320,11 +325,26 @@
           </div>
         </div>
 
+        <!-- ステップ3：退職までの積立・運用プラン選択 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center font-bold">3</span>
+              <span id="step3-retire-age-label">65歳</span>までの積立・運用プランを選択
+            </h2>
+            <span class="text-xs text-slate-500">プラン別の老後運用リスクも加味して目標額を算出</span>
+          </div>
+
+          <div id="plans-container" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- JSで3プランのカードを生成 -->
+          </div>
+        </div>
+
         <!-- ゴール結果①：退職時点の必要資産額カード -->
         <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl shadow-md text-white p-5 sm:p-6">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div class="inline-flex items-center gap-2 text-xs font-bold bg-white/10 text-emerald-300 px-3 py-1 rounded-full border border-white/10">
-              <span>🎯 ゴール目標（<span id="target-retire-age-label">65歳</span>時点）</span>
+              <span>🎯 ゴール目標（<span id="target-retire-age-label">65歳</span>時点・<span id="target-plan-name-label">バランスプラン</span>）</span>
             </div>
             <span class="text-xs text-slate-300">95歳時点で資産が残る確率 <strong class="text-white">90%以上</strong> を確保</span>
           </div>
@@ -332,7 +352,7 @@
           <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
             <div class="md:col-span-7">
               <div class="text-xs text-slate-300 mb-1">
-                インフレ・マクロ経済スライドを考慮した必要資産額
+                インフレ・マクロ経済スライド・老後運用リスクを考慮した必要資産額
               </div>
               <div class="flex items-baseline gap-2">
                 <span id="target-wealth-nominal" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white">3,450</span>
@@ -357,21 +377,6 @@
                 <span class="font-bold text-white"><span id="summary-years-to-retire">25</span>年間</span>
               </div>
             </div>
-          </div>
-        </div>
-
-        <!-- ステップ3：退職までの積立・運用プラン選択 -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center font-bold">3</span>
-              <span id="step3-retire-age-label">65歳</span>までの積立・運用プランを選択
-            </h2>
-            <span class="text-xs text-slate-500">新NISA(1,800万円)優先・特定口座自動配分</span>
-          </div>
-
-          <div id="plans-container" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <!-- JSで3プランのカードを生成 -->
           </div>
         </div>
 
@@ -580,6 +585,8 @@
         badgeClass: 'bg-sky-100 text-sky-800',
         mu: 0.025,
         sigma: 0.05,
+        retireMu: 0.022,
+        retireSigma: 0.045,
         beta: -0.1,
         allocation: { cash: 35, stock: 25, bond: 40 },
         desc: '値動きを抑え、元本割れリスクを最小限にしながら着実に積み立てるスタイルです。'
@@ -591,6 +598,8 @@
         badgeClass: 'bg-emerald-100 text-emerald-800',
         mu: 0.045,
         sigma: 0.10,
+        retireMu: 0.038,
+        retireSigma: 0.085,
         beta: 0.15,
         allocation: { cash: 20, stock: 50, bond: 30 },
         desc: '株式と債券・現金をバランスよく組み合わせ、積立負担とリスクの最適解を狙います。'
@@ -602,16 +611,18 @@
         badgeClass: 'bg-amber-100 text-amber-800',
         mu: 0.065,
         sigma: 0.16,
+        retireMu: 0.052,
+        retireSigma: 0.135,
         beta: 0.35,
         allocation: { cash: 15, stock: 75, bond: 10 },
         desc: '全世界株式中心で高い期待リターンを狙い、毎月の積立額を最小限に抑えます。'
       }
     ];
 
-    const state = {
+    let state = {
       household: 'couple',      // 'couple' | 'single'
       retireAge: 65,            // 65 | 60
-      pensionStartAge: 65,      // 65 | 60 (60歳退職時のみ選択可)
+      pensionStartAge: 65,      // 65 | 60
       course: 'standard',       // 'standard' | 'comfortable'
       selectedPlanId: 'balanced',
       includeCareCost: true,
@@ -625,22 +636,120 @@
       simResults: null
     };
 
-    // 年金見込額（年額・額面）から税金・社会保険料を控除した実質手取り年額を算出
-    function calcNetAnnualPension(grossAnnual, household) {
-      if (grossAnnual <= 0) return 0;
-      // 夫婦世帯は2人分の公的年金等控除・非課税枠があるため天引き率がやや低い
-      const taxFreeThreshold = household === 'couple' ? 211 : 155;
-      if (grossAnnual <= taxFreeThreshold) {
-        // 住民税非課税水準でも介護保険料・国民健康保険料の均等割等が約5〜6%かかる
-        return Math.round(grossAnnual * 0.945 * 10) / 10;
+    const STORAGE_KEY = 'retirement_planner_state_v1';
+
+    function saveStateToStorage() {
+      try {
+        const payload = {
+          household: state.household,
+          retireAge: state.retireAge,
+          pensionStartAge: state.pensionStartAge,
+          course: state.course,
+          selectedPlanId: state.selectedPlanId,
+          includeCareCost: state.includeCareCost,
+          inputs: state.inputs
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        const indicator = document.getElementById('saved-indicator');
+        if (indicator) {
+          indicator.classList.remove('opacity-0');
+          clearTimeout(indicator._timer);
+          indicator._timer = setTimeout(() => indicator.classList.add('opacity-0'), 1500);
+        }
+      } catch (e) {
+        console.warn('localStorage save skipped:', e);
       }
-      const excess = grossAnnual - taxFreeThreshold;
-      const deductionRate = household === 'couple' ? 0.135 : 0.155;
-      const totalDeduction = taxFreeThreshold * 0.055 + excess * deductionRate;
-      return Math.max(0, Math.round((grossAnnual - totalDeduction) * 10) / 10);
     }
 
-    // 標準正規乱数生成（Box-Muller法）
+    function loadStateFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved || typeof saved !== 'object') return;
+
+        if (saved.household === 'couple' || saved.household === 'single') state.household = saved.household;
+        if (saved.retireAge === 65 || saved.retireAge === 60) state.retireAge = saved.retireAge;
+        if (saved.pensionStartAge === 65 || saved.pensionStartAge === 60) state.pensionStartAge = saved.pensionStartAge;
+        if (saved.course === 'standard' || saved.course === 'comfortable') state.course = saved.course;
+        if (saved.selectedPlanId) state.selectedPlanId = saved.selectedPlanId;
+        if (typeof saved.includeCareCost === 'boolean') state.includeCareCost = saved.includeCareCost;
+        if (saved.inputs && typeof saved.inputs === 'object') {
+          state.inputs = {
+            age: Number(saved.inputs.age) || 40,
+            cash: Math.max(0, Number(saved.inputs.cash) ?? 500),
+            invested: Math.max(0, Number(saved.inputs.invested) ?? 300),
+            pensionGross: Math.max(0, Number(saved.inputs.pensionGross) ?? 220),
+            severance: Math.max(0, Number(saved.inputs.severance) ?? 1000)
+          };
+        }
+      } catch (e) {
+        console.warn('localStorage load skipped:', e);
+      }
+    }
+
+    function syncFormControlsWithState() {
+      const btnCouple = document.getElementById('btn-couple');
+      const btnSingle = document.getElementById('btn-single');
+      if (state.household === 'couple') {
+        btnCouple.className = 'py-2 px-3 rounded-lg text-sm font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        btnSingle.className = 'py-2 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      } else {
+        btnSingle.className = 'py-2 px-3 rounded-lg text-sm font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        btnCouple.className = 'py-2 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      }
+
+      const btnRetire65 = document.getElementById('btn-retire-65');
+      const btnRetire60 = document.getElementById('btn-retire-60');
+      const earlyPensionBox = document.getElementById('early-pension-box');
+      const ageInput = document.getElementById('input-age');
+
+      if (state.retireAge === 65) {
+        ageInput.max = 64;
+        earlyPensionBox.classList.add('hidden');
+        btnRetire65.className = 'py-2 px-3 rounded-lg text-sm font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        btnRetire60.className = 'py-2 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      } else {
+        ageInput.max = 59;
+        earlyPensionBox.classList.remove('hidden');
+        btnRetire60.className = 'py-2 px-3 rounded-lg text-sm font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        btnRetire65.className = 'py-2 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      }
+
+      const btnPen65 = document.getElementById('btn-pension-65');
+      const btnPen60 = document.getElementById('btn-pension-60');
+      if (state.pensionStartAge === 65) {
+        btnPen65.className = 'py-1.5 px-2 rounded-md text-xs font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        btnPen60.className = 'py-1.5 px-2 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      } else {
+        btnPen60.className = 'py-1.5 px-2 rounded-md text-xs font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        btnPen65.className = 'py-1.5 px-2 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      }
+
+      ageInput.value = state.inputs.age;
+      document.getElementById('input-cash').value = state.inputs.cash;
+      document.getElementById('input-invested').value = state.inputs.invested;
+      document.getElementById('input-pension').value = state.inputs.pensionGross;
+      document.getElementById('input-severance').value = state.inputs.severance;
+      document.getElementById('chk-care-cost').checked = state.includeCareCost;
+    }
+
+    // 年金見込額（額面）から税金・社会保険料を差し引いた手取り年額を概算
+    function calcNetAnnualPension(grossAnnual, household) {
+      if (grossAnnual <= 0) return 0;
+      const nonTaxableLimit = household === 'couple' ? 211 : 158;
+      if (grossAnnual <= nonTaxableLimit) {
+        // 住民税非課税水準でも介護保険料・国民健康保険料の均等割等で約5〜7%控除
+        return Math.round(grossAnnual * 0.94 * 10) / 10;
+      }
+      const excess = grossAnnual - nonTaxableLimit;
+      const baseDeduction = nonTaxableLimit * 0.06;
+      const progressiveTaxAndIns = excess * 0.16;
+      const net = Math.max(0, grossAnnual - baseDeduction - progressiveTaxAndIns);
+      return Math.round(net * 10) / 10;
+    }
+
+    // 標準正規乱数（Box-Muller法）
     function randn() {
       let u = 0, v = 0;
       while (u === 0) u = Math.random();
@@ -648,45 +757,46 @@
       return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
     }
 
-    function getPercentile(arr, p) {
-      const sorted = [...arr].sort((a, b) => a - b);
-      const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * p)));
+    // 配列のパーセンタイル取得
+    function getPercentile(typedArr, q) {
+      const sorted = Float64Array.from(typedArr).sort();
+      const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * q)));
       return sorted[idx];
     }
 
     // =========================================================================
-    // 3. モンテカルロシミュレーション・エンジン
+    // 3. モンテカルロシミュレーション・エンジン（CRN共通乱数法）
     // =========================================================================
     function runMonteCarloSimulation() {
-      const { household, retireAge, pensionStartAge, course, inputs, includeCareCost } = state;
-      const T1 = Math.max(1, retireAge - inputs.age); // 退職までの年数
-      const T2 = 95 - retireAge;                      // 退職から95歳までの年数
+      const N = 1500;
+      const maxAge = 95;
+      const { household, retireAge, pensionStartAge, course, includeCareCost, inputs } = state;
+
+      const T1 = Math.max(1, retireAge - inputs.age);
+      const T2 = Math.max(1, maxAge - retireAge);
       const totalYears = T1 + T2;
-      const N = 1500; // シミュレーション試行回数
 
-      // 経済パラメータ
-      const I_bar = 0.015;   // 長期均衡インフレ率 1.5%
-      const kappa = 0.30;    // 平均回帰速度
-      const sigma_I = 0.011; // インフレ変動率
-      const sigma_G = 0.005; // 年金改定ブレ
+      const baseMonthlyCost = LIVING_COSTS[household][course];
+      const baseAnnualCost = baseMonthlyCost * 12;
 
-      // 基本生活費（年額・現在価値）と手取り年金額（年額・現在価値）
-      const monthlyLiving = LIVING_COSTS[household][course];
-      const baseAnnualCost = monthlyLiving * 12;
-      const baseNetPension65 = calcNetAnnualPension(inputs.pensionGross, household);
-      // 60歳繰上げ受給の場合は24%減額（0.4% × 60ヶ月）
-      const effectiveBasePension = (retireAge === 60 && pensionStartAge === 60)
-        ? baseNetPension65 * 0.76
-        : baseNetPension65;
+      const netAnnualPension = calcNetAnnualPension(inputs.pensionGross, household);
+      const earlyClaimFactor = (retireAge === 60 && pensionStartAge === 60) ? 0.76 : 1.0;
+      const effectiveBasePension = netAnnualPension * earlyClaimFactor;
 
       const careCostBase = includeCareCost ? LIVING_COSTS[household].careCost : 0;
       const careAge = 80;
+
+      // 経済モデルパラメータ（インフレ平均回帰過程 + マクロ経済スライド）
+      const I_bar = 0.015;
+      const kappa = 0.30;
+      const sigma_I = 0.011;
+      const sigma_G = 0.005;
 
       // 共通乱数テーブル（CRN）の事前生成
       const infMatrix = Array.from({ length: N }, () => new Float64Array(totalYears));
       const penRateMatrix = Array.from({ length: N }, () => new Float64Array(totalYears));
       const zAccumMatrix = Array.from({ length: N }, () => new Float64Array(T1));
-      const rRetireMatrix = Array.from({ length: N }, () => new Float64Array(T2));
+      const zRetireMatrix = Array.from({ length: N }, () => new Float64Array(T2));
 
       for (let i = 0; i < N; i++) {
         let prevInf = I_bar;
@@ -707,11 +817,7 @@
           if (t < T1) {
             zAccumMatrix[i][t] = epsR;
           } else {
-            const t2 = t - T1;
-            // 老後取り崩し期は安定運用（期待リターン3.0%, リスク6.0%）
-            const muRet = 0.030;
-            const sigRet = 0.060;
-            rRetireMatrix[i][t2] = Math.exp((muRet - 0.5 * sigRet * sigRet) + sigRet * epsR) - 1;
+            zRetireMatrix[i][t - T1] = epsR;
           }
         }
       }
@@ -733,52 +839,7 @@
         retirePensions[i] = effectiveBasePension * cumPen;
       }
 
-      // フェーズ1：95歳時点で資産が尽きない確率が90%以上になる退職時必要資産額 W* を二分探索
-      function calcDecumSuccessRate(initialW) {
-        let successCount = 0;
-        for (let i = 0; i < N; i++) {
-          let w = initialW;
-          let cost = retireCosts[i];
-          let pen = retirePensions[i];
-          let cumInf = cumInfAtRetire[i];
-          let alive = true;
-
-          for (let t2 = 0; t2 < T2; t2++) {
-            const currentAge = retireAge + t2;
-            const tGlobal = T1 + t2;
-            if (t2 > 0) {
-              cost *= (1 + infMatrix[i][tGlobal]);
-              pen *= (1 + penRateMatrix[i][tGlobal]);
-              cumInf *= (1 + infMatrix[i][tGlobal]);
-            }
-            const actualPension = (currentAge >= pensionStartAge) ? pen : 0;
-            const extraCare = (currentAge === careAge && careCostBase > 0) ? (careCostBase * cumInf) : 0;
-            const deficit = Math.max(0, cost + extraCare - actualPension);
-
-            w = (w - deficit) * (1 + rRetireMatrix[i][t2]);
-            if (w <= 0) {
-              alive = false;
-              break;
-            }
-          }
-          if (alive) successCount++;
-        }
-        return successCount / N;
-      }
-
-      let lowW = 0;
-      let highW = 25000; // 最大2.5億円まで探索
-      for (let iter = 0; iter < 18; iter++) {
-        const midW = (lowW + highW) / 2;
-        if (calcDecumSuccessRate(midW) >= 0.90) {
-          highW = midW;
-        } else {
-          lowW = midW;
-        }
-      }
-      const targetWNominal = Math.round(highW / 10) * 10;
       const medianCumInf = getPercentile(cumInfAtRetire, 0.5);
-      const targetWReal = Math.round((targetWNominal / medianCumInf) / 10) * 10;
       const medianRetireAnnualPension = Math.round(getPercentile(retirePensions, 0.5) * 10) / 10;
 
       // シーケンス・オブ・リターン・リスク対策：退職直後3年間の予想取り崩し必要額（名目ベース中央値）を算出
@@ -792,8 +853,66 @@
       }
       const requiredCashBuffer = Math.round(threeYearDeficit);
 
-      // フェーズ2：各プラン（堅実・バランス・積極）の毎月積立額を逆算
+      // プランごとに「老後取り崩し期の運用リターン・リスク」を反映した目標資産額と毎月積立額を算出
       const planResults = PLANS.map(plan => {
+        // このプランの老後取り崩し期年次リターン行列を生成
+        const rRetirePlanMatrix = Array.from({ length: N }, (_, i) => {
+          const arr = new Float64Array(T2);
+          for (let t2 = 0; t2 < T2; t2++) {
+            const I_t = infMatrix[i][T1 + t2];
+            const drift = (plan.retireMu + plan.beta * 0.5 * (I_t - I_bar) - 0.5 * plan.retireSigma * plan.retireSigma);
+            arr[t2] = Math.exp(drift + plan.retireSigma * zRetireMatrix[i][t2]) - 1;
+          }
+          return arr;
+        });
+
+        // フェーズ1：95歳時点で資産が尽きない確率が90%以上になる退職時必要資産額 W* をプラン別に二分探索
+        function calcDecumSuccessRate(initialW) {
+          let successCount = 0;
+          for (let i = 0; i < N; i++) {
+            let w = initialW;
+            let cost = retireCosts[i];
+            let pen = retirePensions[i];
+            let cumInf = cumInfAtRetire[i];
+            let alive = true;
+
+            for (let t2 = 0; t2 < T2; t2++) {
+              const currentAge = retireAge + t2;
+              const tGlobal = T1 + t2;
+              if (t2 > 0) {
+                cost *= (1 + infMatrix[i][tGlobal]);
+                pen *= (1 + penRateMatrix[i][tGlobal]);
+                cumInf *= (1 + infMatrix[i][tGlobal]);
+              }
+              const actualPension = (currentAge >= pensionStartAge) ? pen : 0;
+              const extraCare = (currentAge === careAge && careCostBase > 0) ? (careCostBase * cumInf) : 0;
+              const deficit = Math.max(0, cost + extraCare - actualPension);
+
+              w = (w - deficit) * (1 + rRetirePlanMatrix[i][t2]);
+              if (w <= 0) {
+                alive = false;
+                break;
+              }
+            }
+            if (alive) successCount++;
+          }
+          return successCount / N;
+        }
+
+        let lowW = 0;
+        let highW = 25000;
+        for (let iter = 0; iter < 18; iter++) {
+          const midW = (lowW + highW) / 2;
+          if (calcDecumSuccessRate(midW) >= 0.90) {
+            highW = midW;
+          } else {
+            lowW = midW;
+          }
+        }
+        const targetWNominal = Math.round(highW / 10) * 10;
+        const targetWReal = Math.round((targetWNominal / medianCumInf) / 10) * 10;
+
+        // フェーズ2：このプラン固有の目標資産額 targetWNominal を達成する毎月積立額を逆算
         function calcAccumSuccessRate(monthlyContrib) {
           const annualContrib = monthlyContrib * 12;
           let achievedCount = 0;
@@ -864,6 +983,9 @@
 
         return {
           ...plan,
+          targetWNominal,
+          targetWReal,
+          rRetirePlanMatrix,
           requiredMonthly,
           usesTaxable,
           plannedCashAtRetire,
@@ -916,7 +1038,7 @@
             yearlySnapshots[t + 1][i] = nisaBalance + taxableBalance + cashBalance + addSev;
           }
 
-          // 退職後の取り崩し推移
+          // 退職後の取り崩し推移（選択プラン固有の老後リターン行列を使用）
           let w = yearlySnapshots[T1][i];
           let cost = retireCosts[i];
           let pen = retirePensions[i];
@@ -934,7 +1056,7 @@
             const extraCare = (currentAge === careAge && careCostBase > 0) ? (careCostBase * cumInf) : 0;
             const deficit = Math.max(0, cost + extraCare - actualPension);
 
-            w = Math.max(0, (w - deficit) * (1 + rRetireMatrix[i][t2]));
+            w = Math.max(0, (w - deficit) * (1 + plan.rRetirePlanMatrix[i][t2]));
             yearlySnapshots[T1 + t2 + 1][i] = w;
           }
         }
@@ -958,8 +1080,6 @@
         T1,
         retireAge,
         pensionStartAge,
-        targetWNominal,
-        targetWReal,
         medianRetireAnnualPension,
         requiredCashBuffer,
         planResults,
@@ -973,7 +1093,7 @@
     function renderUI() {
       if (!state.simResults) return;
       const {
-        T1, retireAge, pensionStartAge, targetWNominal, targetWReal,
+        T1, retireAge, pensionStartAge,
         medianRetireAnnualPension, requiredCashBuffer, planResults, generateTrajectory
       } = state.simResults;
       const { household, course, selectedPlanId, inputs } = state;
@@ -998,8 +1118,13 @@
         document.getElementById('badge-standard-selected').classList.add('hidden');
       }
 
+      const activePlan = planResults.find(p => p.id === selectedPlanId) || planResults[1];
+      const targetWNominal = activePlan.targetWNominal;
+      const targetWReal = activePlan.targetWReal;
+
       // ゴール目標カードの数値更新
       document.getElementById('target-retire-age-label').textContent = `${retireAge}歳`;
+      document.getElementById('target-plan-name-label').textContent = activePlan.name;
       document.getElementById('step3-retire-age-label').textContent = `${retireAge}歳`;
       document.getElementById('pf-retire-age-label').textContent = `${retireAge}歳`;
 
@@ -1029,6 +1154,7 @@
         card.className = `plan-card cursor-pointer rounded-2xl border-2 p-4 flex flex-col justify-between ${borderStyle}`;
         card.onclick = () => {
           state.selectedPlanId = plan.id;
+          saveStateToStorage();
           renderUI();
         };
 
@@ -1056,7 +1182,11 @@
             </div>
             <h3 class="text-base font-bold text-slate-900">${plan.name}</h3>
             <div class="mt-2 mb-1">${monthlyText}</div>
-            <p class="text-[11px] text-slate-400 mb-2.5">想定年率リターン ${(plan.mu * 100).toFixed(1)}% / リスク ${(plan.sigma * 100).toFixed(0)}%</p>
+            <div class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded mb-1.5">
+              <span>${retireAge}歳時目標:</span>
+              <span class="text-slate-900">${plan.targetWNominal.toLocaleString()}万円</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mb-2.5">積立期 ${(plan.mu * 100).toFixed(1)}% / 老後 ${(plan.retireMu * 100).toFixed(1)}%</p>
             <div class="mb-2.5">${nisaBadge}</div>
             <p class="text-xs text-slate-600 leading-relaxed">${plan.desc}</p>
             ${warnBadge}
@@ -1066,7 +1196,6 @@
       });
 
       // 目標ポートフォリオ（円グラフ＆内訳・ギャップバー）更新
-      const activePlan = planResults.find(p => p.id === selectedPlanId) || planResults[1];
       const pfBadge = document.getElementById('portfolio-plan-badge');
       const pfSubtitle = document.getElementById('portfolio-subtitle');
 
@@ -1332,6 +1461,7 @@
       state.inputs = { age, cash, invested, pensionGross, severance };
       state.includeCareCost = document.getElementById('chk-care-cost').checked;
 
+      saveStateToStorage();
       updateLivePreviews();
       runMonteCarloSimulation();
       renderUI();
@@ -1342,6 +1472,32 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      // 保存済みの入力値を復元してフォームへ反映
+      loadStateFromStorage();
+      syncFormControlsWithState();
+
+      // 初期値リセットボタン
+      document.getElementById('btn-reset-inputs').addEventListener('click', () => {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        state.household = 'couple';
+        state.retireAge = 65;
+        state.pensionStartAge = 65;
+        state.course = 'standard';
+        state.selectedPlanId = 'balanced';
+        state.includeCareCost = true;
+        state.inputs = {
+          age: 40,
+          cash: 500,
+          invested: 300,
+          pensionGross: 220,
+          severance: 1000
+        };
+        syncFormControlsWithState();
+        recalculateAndRender(false);
+      });
+
       // 世帯構成ボタン
       const btnCouple = document.getElementById('btn-couple');
       const btnSingle = document.getElementById('btn-single');
@@ -1453,8 +1609,14 @@
         resizeTimer = setTimeout(() => renderUI(), 120);
       });
 
-      // 初回実行
-      recalculateAndRender(false);
+      // 初回実行（保存データがある場合はそのまま保存せず描画のみ実行）
+      const hasSaved = (() => { try { return !!localStorage.getItem(STORAGE_KEY); } catch (e) { return false; } })();
+      updateLivePreviews();
+      runMonteCarloSimulation();
+      renderUI();
+      if (!hasSaved) {
+        saveStateToStorage();
+      }
     });
   </script>
 </body>
