@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -498,7 +497,7 @@
             <div class="flex flex-wrap items-center gap-3">
               <!-- 名目 / 実質切替 -->
               <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                <button type="button" id="btn-chart-nominal" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-white text-slate-900 shadow-xs transition cursor-pointer">
+                <button type="button" id="btn-chart-nominal" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer">
                   名目ベース
                 </button>
                 <button type="button" id="btn-chart-real" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
@@ -1468,11 +1467,11 @@
       const btnReal = document.getElementById('btn-chart-real');
       const chartSubtitle = document.getElementById('chart-subtitle');
       if (chartMode === 'nominal') {
-        btnNominal.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-white text-slate-900 shadow-xs transition cursor-pointer';
+        btnNominal.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
         btnReal.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
         chartSubtitle.textContent = '選択中のプランで積立・取り崩しを行った場合の確率分布（インフレ反映・名目金額）';
       } else {
-        btnReal.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-white text-slate-900 shadow-xs transition cursor-pointer';
+        btnReal.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
         btnNominal.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
         chartSubtitle.textContent = '選択中のプランで積立・取り崩しを行った場合の確率分布（インフレ調整後・現在の物価価値）';
       }
@@ -1546,10 +1545,8 @@
 
       const padLeft = 58;
       const padRight = 18;
-      const padTop = 26;
       const padBottom = 30;
       const plotW = width - padLeft - padRight;
-      const plotH = height - padTop - padBottom;
 
       const maxVal = Math.max(1000, ...p90) * 1.08;
       const minX = ages[0];
@@ -1557,6 +1554,34 @@
       const spanX = Math.max(1, maxX - minX);
 
       const toX = (age) => padLeft + ((age - minX) / spanX) * plotW;
+
+      // 退職・年金開始ラベルの重なり判定と自動配置モード決定（center / side / stacked）
+      const showRetireLine = retireAge >= minX && retireAge <= maxX;
+      const showPensionLine = retireAge === 60 && pensionStartAge === 65 && pensionStartAge >= minX && pensionStartAge <= maxX;
+      const retireLabel = `退職(${retireAge}歳)`;
+      const pensionLabel = '年金開始(65歳)';
+
+      ctx.font = 'bold 11px Inter, "Noto Sans JP", sans-serif';
+      const retireLabelW = ctx.measureText(retireLabel).width;
+      ctx.font = 'bold 10px Inter, "Noto Sans JP", sans-serif';
+      const pensionLabelW = ctx.measureText(pensionLabel).width;
+
+      const rx = showRetireLine ? toX(retireAge) : 0;
+      const px = showPensionLine ? toX(pensionStartAge) : 0;
+
+      let labelMode = 'center';
+      if (showRetireLine && showPensionLine) {
+        if ((px - rx) >= (retireLabelW / 2 + pensionLabelW / 2 + 8)) {
+          labelMode = 'center';
+        } else if ((rx - 5 - retireLabelW >= padLeft - 10) && (px + 5 + pensionLabelW <= width - 4)) {
+          labelMode = 'side';
+        } else {
+          labelMode = 'stacked';
+        }
+      }
+
+      const padTop = labelMode === 'stacked' ? 42 : 26;
+      const plotH = height - padTop - padBottom;
       const toY = (val) => padTop + plotH - (val / maxVal) * plotH;
 
       chartState.layout = { width, height, padLeft, padRight, padTop, padBottom, plotW, plotH, minX, maxX, spanX, maxVal };
@@ -1580,42 +1605,64 @@
         ctx.fillText(`${Math.round(val).toLocaleString()}万`, padLeft - 8, y);
       }
 
-      // 退職年齢の縦ライン
-      if (retireAge >= minX && retireAge <= maxX) {
-        const rx = toX(retireAge);
+      // 退職年齢の縦ラインとラベル
+      if (showRetireLine) {
+        const lineStartY = labelMode === 'side' ? padTop - 4 : (labelMode === 'stacked' ? 19 : padTop);
         ctx.save();
         ctx.setLineDash([4, 4]);
         ctx.strokeStyle = '#f59e0b';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(rx, padTop);
+        ctx.moveTo(rx, lineStartY);
         ctx.lineTo(rx, padTop + plotH);
         ctx.stroke();
         ctx.restore();
 
         ctx.fillStyle = '#b45309';
         ctx.font = 'bold 11px Inter, "Noto Sans JP", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`退職(${retireAge}歳)`, rx, padTop - 12);
+        ctx.textBaseline = 'middle';
+        if (labelMode === 'side') {
+          ctx.textAlign = 'right';
+          ctx.fillText(retireLabel, rx - 5, padTop - 12);
+        } else if (labelMode === 'stacked') {
+          ctx.textAlign = 'left';
+          const labelX = Math.min(width - padRight - retireLabelW, Math.max(padLeft, rx - 2));
+          ctx.fillText(retireLabel, labelX, 11);
+        } else {
+          ctx.textAlign = 'left';
+          const labelX = Math.min(width - padRight - retireLabelW, Math.max(padLeft, rx - retireLabelW / 2));
+          ctx.fillText(retireLabel, labelX, padTop - 12);
+        }
       }
 
       // 60歳退職＆65歳通常受給時は65歳年金開始ラインも表示
-      if (retireAge === 60 && pensionStartAge === 65 && pensionStartAge >= minX && pensionStartAge <= maxX) {
-        const px = toX(pensionStartAge);
+      if (showPensionLine) {
+        const lineStartY = labelMode === 'side' ? padTop - 4 : (labelMode === 'stacked' ? 27 : padTop);
         ctx.save();
         ctx.setLineDash([3, 3]);
         ctx.strokeStyle = '#0ea5e9';
         ctx.lineWidth = 1.25;
         ctx.beginPath();
-        ctx.moveTo(px, padTop);
+        ctx.moveTo(px, lineStartY);
         ctx.lineTo(px, padTop + plotH);
         ctx.stroke();
         ctx.restore();
 
         ctx.fillStyle = '#0369a1';
         ctx.font = 'bold 10px Inter, "Noto Sans JP", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('年金開始(65歳)', px, padTop - 12);
+        ctx.textBaseline = 'middle';
+        if (labelMode === 'side') {
+          ctx.textAlign = 'left';
+          ctx.fillText(pensionLabel, px + 5, padTop - 12);
+        } else if (labelMode === 'stacked') {
+          ctx.textAlign = 'left';
+          const labelX = Math.min(width - padRight - pensionLabelW, px + 4);
+          ctx.fillText(pensionLabel, labelX, 27);
+        } else {
+          ctx.textAlign = 'left';
+          const labelX = Math.min(width - padRight - pensionLabelW, Math.max(padLeft, px - pensionLabelW / 2));
+          ctx.fillText(pensionLabel, labelX, padTop - 12);
+        }
       }
 
       // 上位10%〜下位10%のファン（塗りつぶし帯）
@@ -1692,7 +1739,7 @@
       ctx.font = '11px Inter, "Noto Sans JP", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      const stepAge = spanX > 35 ? 10 : 5;
+      const stepAge = (spanX > 35 || plotW < 320) ? 10 : 5;
       for (let a = Math.ceil(minX / stepAge) * stepAge; a <= maxX; a += stepAge) {
         ctx.fillText(`${a}歳`, toX(a), padTop + plotH + 8);
       }
@@ -1992,4 +2039,3 @@
   </script>
 </body>
 </html>
-```
